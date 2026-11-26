@@ -1,0 +1,46 @@
+---
+- name: Install and Configure Jenkins
+  hosts: webservers
+  become: yes
+
+  tasks:
+
+    - name: Update package cache
+      apt:
+        update_cache: yes
+        lock_timeout: 600
+
+    - name: Install Java and curl
+      apt:
+        name:
+          - openjdk-21-jre
+          - curl
+        state: present
+
+    - name: Add Jenkins repository key
+      shell: |
+        curl -fsSL https://pkg.jenkins.io/debian-stable/jenkins.io-2026.key -o /usr/share/keyrings/jenkins-keyring.asc
+
+    - name: Add Jenkins repository
+      apt_repository:
+        repo: "deb [signed-by=/usr/share/keyrings/jenkins-keyring.asc] https://pkg.jenkins.io/debian-stable binary/"
+        filename: pkg_jenkins_io_debian_stable
+        state: present
+        update_cache: no
+
+    - name: Update package cache
+      apt:
+        update_cache: yes
+        lock_timeout: 600
+
+    - name: Install Jenkins
+      apt:
+        name: jenkins
+        state: present
+        lock_timeout: 600
+
+    - name: Start Jenkins service
+      service:
+        name: jenkins
+        state: started
+        enabled: yes

@@ -1,0 +1,55 @@
+---
+- name: Install and Configure Nginx
+  hosts: webservers
+  connection: local
+  become: yes
+
+  tasks:
+
+    - name: Update Ubuntu package cache
+      apt:
+        update_cache: yes
+
+    - name: Install Nginx
+      apt:
+        name: nginx
+        state: present
+
+    - name: Start and enable Nginx service
+      systemd:
+        name: nginx
+        state: started
+        enabled: yes
+
+    - name: Create custom Nginx index page
+      copy:
+        dest: /var/www/html/index.html
+        content: |
+          <!DOCTYPE html>
+          <html>
+          <head>
+              <title>Ansible Nginx Server</title>
+          </head>
+          <body>
+              <h1>Welcome to Nginx!</h1>
+              <h2>Successfully Installed Using Ansible</h2>
+              <p>Running on Ubuntu VirtualBox.</p>
+          </body>
+          </html>
+        owner: www-data
+        group: www-data
+        mode: '0644'
+
+    - name: Restart Nginx service
+      systemd:
+        name: nginx
+        state: restarted
+
+    - name: Check Nginx service status
+      command: systemctl is-active nginx
+      register: nginx_status
+      changed_when: false
+
+    - name: Display Nginx status
+      debug:
+        msg: "Nginx service status: {{ nginx_status.stdout }}"

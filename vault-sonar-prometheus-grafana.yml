@@ -1,0 +1,72 @@
+---
+- name: Install and Configure DevOps Tools
+  hosts: localhost
+  connection: local
+  become: true
+
+  tasks:
+
+    - name: Configure system for SonarQube
+      shell: sysctl -w vm.max_map_count=524288
+
+    - name: Create Docker network
+      shell: |
+        docker network inspect devops-net >/dev/null 2>&1 || docker network create devops-net
+
+    - name: Create Docker volumes
+      shell: |
+        docker volume create sonarqube_data
+        docker volume create grafana_data
+        docker volume create prometheus_data
+
+    - name: Install HashiCorp Vault
+      shell: |
+        docker rm -f vault || true
+        docker run -d \
+        --name vault \
+        --network devops-net \
+        --cap-add=IPC_LOCK \
+        -p 8200:8200 \
+        -e VAULT_DEV_ROOT_TOKEN_ID=myroot123 \
+        -e VAULT_DEV_LISTEN_ADDRESS=0.0.0.0:8200 \
+        hashicorp/vault
+
+    - name: Install SonarQube
+      shell: |
+        docker rm -f sonarqube || true
+        docker run -d \
+        --name sonarqube \
+        --network devops-net \
+        -p 9000:9000 \
+        -e SONAR_ES_BOOTSTRAP_CHECKS_DISABLE=true \
+        -v sonarqube_data:/opt/sonarqube/data \
+        sonarqube:community
+
+    - name: Install Prometheus
+      shell: |
+        docker rm -f prometheus || true
+        docker run -d \
+        --name prometheus \
+        --network devops-net \
+        -p 9090:9090 \
+        -v prometheus_data:/prometheus \
+        prom/prometheus
+
+    - name: Install Grafana
+      shell: |
+        docker rm -f grafana || true
+        docker run -d \
+        --name grafana \
+        --network devops-net \
+        -p 3000:3000 \
+        -v grafana_data:/var/lib/grafana \
+        -e GF_SECURITY_ADMIN_PASSWORD=admin12345 \
+        grafana/grafana
+
+    - name: Display installed containers
+      shell: docker ps
+      register: container_output
+
+    - name: Show running containers
+      debug:
+        var: container_output.stdout_lines

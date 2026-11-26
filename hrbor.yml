@@ -1,0 +1,31 @@
+---
+- name: Install Harbor
+  hosts: all
+  become: true
+
+  vars:
+    harbor_version: "2.11.1"
+    harbor_hostname: "10.0.2.15"
+
+  tasks:
+
+    - name: Setup and start Harbor
+      shell: |
+        URL="https://github.com/goharbor/harbor/releases/download/v{{ harbor_version }}/harbor-online-installer-v{{ harbor_version }}.tgz"
+
+        cd /opt
+        wget -q "$URL" -O harbor.tar.gz
+        tar -xzf harbor.tar.gz
+
+        cd /opt/harbor
+
+        cp harbor.yml.tmpl harbor.yml
+
+        sed -i "s/^hostname:.*/hostname: {{ harbor_hostname }}/" harbor.yml
+        sed -i "s/port: 80/port: 8081/" harbor.yml
+
+        sed -i '/^https:/,/private_key:/d' harbor.yml
+
+        ./install.sh
+      args:
+        executable: /bin/bash
